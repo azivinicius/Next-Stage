@@ -47,7 +47,7 @@ tasks.withType<Test> {
     useJUnitPlatform()
 }
 
-// O Spring impõe a versão do Kotlin do projeto a tudo; o ktlint precisa manter a dele.
+// Spring forces the project Kotlin version onto everything; ktlint must keep its own.
 afterEvaluate {
     configurations.matching { it.name.startsWith("ktlint") }.configureEach {
         resolutionStrategy.eachDependency {

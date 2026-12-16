@@ -6,7 +6,7 @@ part 'local_database.g.dart';
 
 @DriftDatabase(tables: [])
 class LocalDatabase extends _$LocalDatabase {
-  // Nos testes, recebe um banco em memória; no app, abre o arquivo do aparelho.
+  // Tests pass an in-memory database; the app opens the file on the device.
   LocalDatabase([QueryExecutor? executor])
       : super(executor ?? driftDatabase(name: 'next_stage'));
 

@@ -1,12 +1,12 @@
 # Next Stage
 
-Monorepo do app. Planejamento e decisões: projeto Dieta+treino no claude.ai.
+Monorepo for the diet and training app.
 
-- `backend/`: API em Kotlin + Spring Boot
-- `app/`: app em Flutter
-- `docs/`: convenções do projeto
+- `backend/`: API in Kotlin + Spring Boot
+- `app/`: Flutter app
+- `docs/`: decisions and conventions
 
-## Rodar localmente
+## Run locally
 
     docker compose up -d
     cd backend && ./gradlew bootRun
