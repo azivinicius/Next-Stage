@@ -1,4 +1,4 @@
-# Dieta + Treino
+# Next Stage
 
 Monorepo do app. Planejamento e decisões: projeto Dieta+treino no claude.ai.
 
