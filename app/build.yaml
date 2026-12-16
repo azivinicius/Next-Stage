@@ -1,0 +1,7 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          # Dates are stored as readable text in UTC, not as whole seconds.
+          store_date_time_values_as_text: true
