@@ -10,16 +10,11 @@ part 'local_database.g.dart';
 
 // Columns and rules come from docs/er-diagram.md. The other tables are added
 // when a screen first uses them.
-mixin DayRecord on Table {
+mixin SyncedRecord on Table {
   TextColumn get id => text()
       .clientDefault(() => const Uuid().v7())
       .check(const CustomExpression("id GLOB '????????-????-7*'"))();
 
-  // The user's day, as YYYY-MM-DD.
-  TextColumn get localDate =>
-      text().check(const CustomExpression('local_date IS date(local_date)'))();
-
-  DateTimeColumn get recordedAt => dateTime().clientDefault(_now)();
   DateTimeColumn get createdAt => dateTime().clientDefault(_now)();
   DateTimeColumn get updatedAt => dateTime().clientDefault(_now)();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -28,10 +23,18 @@ mixin DayRecord on Table {
   Set<Column> get primaryKey => {id};
 }
 
+mixin DayRecord on SyncedRecord {
+  // The user's day, as YYYY-MM-DD.
+  TextColumn get localDate =>
+      text().check(const CustomExpression('local_date IS date(local_date)'))();
+
+  DateTimeColumn get recordedAt => dateTime().clientDefault(_now)();
+}
+
 DateTime _now() => DateTime.now().toUtc();
 
 @TableIndex.sql('CREATE INDEX measurements_day ON measurements (local_date)')
-class Measurements extends Table with DayRecord {
+class Measurements extends Table with SyncedRecord, DayRecord {
   RealColumn get weightKg => real().nullable().check(
     const CustomExpression('weight_kg BETWEEN 30 AND 300'),
   )();
@@ -49,7 +52,7 @@ class Measurements extends Table with DayRecord {
   'CREATE UNIQUE INDEX step_entries_day ON step_entries (local_date) '
   'WHERE deleted_at IS NULL',
 )
-class StepEntries extends Table with DayRecord {
+class StepEntries extends Table with SyncedRecord, DayRecord {
   IntColumn get steps =>
       integer().check(const CustomExpression('steps BETWEEN 0 AND 100000'))();
 }
@@ -58,20 +61,35 @@ class StepEntries extends Table with DayRecord {
   'CREATE UNIQUE INDEX sleep_entries_day ON sleep_entries (local_date) '
   'WHERE deleted_at IS NULL',
 )
-class SleepEntries extends Table with DayRecord {
+class SleepEntries extends Table with SyncedRecord, DayRecord {
   IntColumn get durationMin => integer().check(
     const CustomExpression('duration_min BETWEEN 0 AND 1440'),
   )();
 }
 
-@DriftDatabase(tables: [Measurements, StepEntries, SleepEntries])
+// One row. Birth date and sex join it with the sign-up screen.
+class Profiles extends Table with SyncedRecord {
+  RealColumn get heightCm =>
+      real().check(const CustomExpression('height_cm BETWEEN 100 AND 250'))();
+}
+
+@DriftDatabase(tables: [Measurements, StepEntries, SleepEntries, Profiles])
 class LocalDatabase extends _$LocalDatabase {
   // Tests pass their own database; the app opens the encrypted file.
   LocalDatabase([QueryExecutor? executor])
     : super(executor ?? LazyDatabase(_openEncrypted));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  // Phones that already have the app keep their data: each new version only
+  // adds what is missing. Never change a step that was already installed.
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) await m.createTable(profiles);
+    },
+  );
 }
 
 Future<QueryExecutor> _openEncrypted() async {

@@ -2,10 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/local_database.dart';
+import '../data/profile.dart';
 import '../data/records.dart';
 import '../theme.dart';
+import 'avatar.dart';
 import 'backup_menu.dart';
 import 'entry_sheet.dart';
+import 'evolution_screen.dart';
 
 const _weekdays = [
   'segunda-feira',
@@ -169,6 +172,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           _WeightCard(
             weights: history[Metric.weight]!,
             day: _day,
+            avatar: _avatar(history[Metric.weight]!),
             onEdit: () => _edit(Metric.weight, history[Metric.weight]![key]),
           ),
           for (final (metric, name, hint) in const [
@@ -184,6 +188,30 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  // Nothing until there is a weight, then a button until there is a height.
+  Widget? _avatar(Map<String, num> weights) {
+    final weight = bodyWeight(weights, _day);
+    final height = ref.watch(heightProvider);
+    if (weight == null || !height.hasValue) return null;
+    if (height.value case final height?) {
+      return Semantics(
+        button: true,
+        label: 'Seu avatar. Ver sua evolução',
+        child: GestureDetector(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const EvolutionScreen()),
+          ),
+          child: Avatar(weightKg: weight, heightCm: height, size: 224),
+        ),
+      );
+    }
+    return TextButton(
+      onPressed: () => askHeight(context, ref, null),
+      child: const Text('Criar meu avatar', textAlign: TextAlign.center),
     );
   }
 }
@@ -295,11 +323,13 @@ class _WeightCard extends StatelessWidget {
   const _WeightCard({
     required this.weights,
     required this.day,
+    required this.avatar,
     required this.onEdit,
   });
 
   final Map<String, num> weights;
   final DateTime day;
+  final Widget? avatar;
   final VoidCallback onEdit;
 
   @override
@@ -309,66 +339,16 @@ class _WeightCard extends StatelessWidget {
     final before = weekAverage(weights, addDays(day, -7));
     return _Card(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Peso',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          Row(
+            children: [
+              Expanded(child: _numbers(weight, average, before)),
+              if (avatar case final avatar?)
+                SizedBox(width: 112, child: avatar),
+            ],
           ),
-          const SizedBox(height: 8),
-          if (weight == null)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: glow(AppColors.green),
-              ),
-              child: FilledButton(
-                onPressed: onEdit,
-                child: const Text('Registrar peso'),
-              ),
-            )
-          else ...[
-            FittedBox(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    formatRecord(Metric.weight, weight),
-                    style: numberStyle(80),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'kg',
-                    style: numberStyle(26).copyWith(color: AppColors.muted),
-                  ),
-                ],
-              ),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(padding: EdgeInsets.zero),
-              onPressed: onEdit,
-              child: const Text('Corrigir', semanticsLabel: 'Corrigir peso'),
-            ),
-          ],
           if (average != null) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _stat(
-                    'Média 7 dias',
-                    '${formatRecord(Metric.weight, average)} kg',
-                  ),
-                ),
-                Expanded(
-                  child: _stat(
-                    'Na semana',
-                    before == null ? '–' : _change(average - before),
-                  ),
-                ),
-              ],
-            ),
             const SizedBox(height: 14),
             Semantics(
               label: 'Peso dos últimos 14 dias e média de 7 dias',
@@ -380,6 +360,73 @@ class _WeightCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _numbers(num? weight, double? average, double? before) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Peso',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        if (weight == null)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: glow(AppColors.green),
+            ),
+            child: FilledButton(
+              onPressed: onEdit,
+              child: const Text('Registrar peso'),
+            ),
+          )
+        else ...[
+          FittedBox(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  formatRecord(Metric.weight, weight),
+                  style: numberStyle(80),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'kg',
+                  style: numberStyle(26).copyWith(color: AppColors.muted),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: onEdit,
+            child: const Text('Corrigir', semanticsLabel: 'Corrigir peso'),
+          ),
+        ],
+        if (average != null) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _stat(
+                  'Média 7 dias',
+                  '${formatRecord(Metric.weight, average)} kg',
+                ),
+              ),
+              Expanded(
+                child: _stat(
+                  'Na semana',
+                  before == null ? '–' : _change(average - before),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 
