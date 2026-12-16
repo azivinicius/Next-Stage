@@ -1,6 +1,9 @@
-# Decisions
+    # Decisions
 
 Newest first. Each entry: what was decided, why, and when to revisit it.
+## 2026-12-16: Schema conventions live in the database
+
+A trigger, not application code, fills `version`, `server_seq` and `updated_at`, so no endpoint can forget them. A `CHECK` rejects any id that is not UUIDv7. Rules: `docs/schema-conventions.md`.
 
 ## 2026-12-16 · Everything in the repository is in English
 Code, comments, test names, docs and commits. Only the text users see on
