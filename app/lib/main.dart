@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/today_screen.dart';
+import 'screens/home_screen.dart';
 import 'theme.dart';
 
 void main() {
@@ -16,7 +16,7 @@ class App extends StatelessWidget {
     return MaterialApp(
       title: 'Next Stage',
       theme: appTheme,
-      home: const TodayScreen(),
+      home: const HomeScreen(),
     );
   }
 }

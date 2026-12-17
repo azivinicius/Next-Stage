@@ -15,6 +15,9 @@ erDiagram
     users ||--o{ workout_sessions : records
     workouts ||--o{ workout_exercises : lists
     workouts |o--o{ workout_sessions : "is followed in"
+    users ||--o{ planned_workouts : plans
+    workouts ||--o{ planned_workouts : "is planned in"
+    planned_workouts |o--o{ workout_sessions : "is done in"
     workout_sessions ||--o{ set_entries : contains
 
     users["identity.users"] {
@@ -42,6 +45,7 @@ erDiagram
         uuid id PK
         uuid user_id FK
         text name "A, B, Push, Legs..."
+        integer position "order on the screen"
         text session_type "strength, cardio, core"
     }
     workout_exercises["program.workout_exercises"] {
@@ -49,12 +53,21 @@ erDiagram
         uuid user_id FK
         uuid workout_id FK
         integer position "order in the workout"
-        text exercise_code
+        text exercise_name
         integer sets "nullable"
         integer reps_min "nullable"
         integer reps_max "nullable"
+        integer duration_sec "nullable"
+        integer distance_m "nullable"
         integer rir "nullable"
         integer rest_sec "nullable"
+    }
+    planned_workouts["program.planned_workouts"] {
+        uuid id PK
+        uuid user_id FK
+        uuid workout_id FK
+        integer weekday "1 Monday to 7 Sunday"
+        integer start_min "minutes after midnight"
     }
     step_entries["tracking.step_entries"] {
         uuid id PK
@@ -98,6 +111,7 @@ erDiagram
         timestamptz finished_at "null = in progress"
         text session_type "strength, cardio, core"
         uuid workout_id FK "null = no saved workout"
+        uuid planned_workout_id FK "null = not in the week"
         text cardio_type "cardio only: hiit, sprint, long"
         integer duration_min "cardio only"
         numeric distance_km "cardio only, nullable"
@@ -108,7 +122,7 @@ erDiagram
         uuid user_id FK
         uuid session_id FK
         timestamptz recorded_at
-        text exercise_code
+        text exercise_name
         numeric load_kg "nullable"
         integer reps "nullable"
         integer rir "nullable"
@@ -125,7 +139,8 @@ Every table except `users` also has the sync columns, left out of the drawing: `
 | `profiles` | One row per user. Height 100–250 cm. Weight is not here: it is a measurement |
 | `diet_goals` | The goal for a day is the one with the latest `effective_from` up to that day. One goal per start date. Changing a goal adds a row, so past days keep the goal they had. At least one of the four values is filled |
 | `workouts` | A saved workout that a user can repeat. Each user can have any number of them. Workouts A to F are the first six rows, not something fixed in the code |
-| `workout_exercises` | The exercises of a workout, with the target sets (1–20), rep range (1–100), RIR (0–10) and rest (0–900 s). Stretches can leave the targets empty |
+| `workout_exercises` | The exercises of a workout, with the target sets (1–20), rep range (1–100), time, distance, RIR (0–10) and rest (0–900 s). Stretches can leave the targets empty |
+| `planned_workouts` | The weekly plan: one workout on one weekday, at a time. The app allows 3 per day. Rows are never edited: moving one soft-deletes it and adds another, so past days keep the plan they had |
 | `step_entries` | One row per user and day, 0–100,000 steps |
 | `sleep_entries` | One row per user and day, 0–1,440 minutes. `local_date` is the day the user woke up |
 | `measurements` | At least one of `weight_kg` (30–300) and `waist_cm` (40–200) is filled. A day can have more than one row |
@@ -135,11 +150,11 @@ Every table except `users` also has the sync columns, left out of the drawing: `
 
 Three details:
 
-- **Abs + stretching checklist:** a ticked item is one `set_entries` row with only `exercise_code`. Unticking it soft-deletes the row.
+- **Abs + stretching checklist:** a ticked item is one `set_entries` row with only `exercise_name`. Unticking it soft-deletes the row.
 - **Plan and history are separate:** `workout_exercises` says what to do and `set_entries` says what was done. Editing a workout never changes past sessions.
 - **Ownership:** foreign keys between a user's own records include `user_id`, such as `(session_id, user_id)`. The ids come from the phone, so this stops a record from being attached to another user's data.
 
-`exercise_code` is plain text, from a list in the app. It becomes a reference when the exercise catalog exists (sprint 10).
+`exercise_name` is what the person typed, so it can be renamed. It becomes a reference when the exercise catalog exists (sprint 10).
 
 ## On the phone
 

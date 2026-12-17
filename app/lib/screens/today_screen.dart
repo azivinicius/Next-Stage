@@ -7,6 +7,8 @@ import '../data/records.dart';
 import '../theme.dart';
 import 'avatar.dart';
 import 'backup_menu.dart';
+import 'brand_title.dart';
+import 'day_workouts.dart';
 import 'entry_sheet.dart';
 import 'evolution_screen.dart';
 
@@ -115,21 +117,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 76,
+        toolbarHeight: 112,
         titleSpacing: 24,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600),
-            ),
-            Text(
-              _fullDate(_day),
-              style: const TextStyle(fontSize: 16, color: AppColors.muted),
-            ),
-          ],
-        ),
+        title: BrandTitle(title: title, subtitle: _fullDate(_day)),
         actions: const [BackupMenu()],
       ),
       body: switch (history) {
@@ -169,6 +159,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             onPick: _goTo,
           ),
           const SizedBox(height: 16),
+          DayWorkouts(day: key, isToday: _day == _today),
           _WeightCard(
             weights: history[Metric.weight]!,
             day: _day,

@@ -73,14 +73,95 @@ class Profiles extends Table with SyncedRecord {
       real().check(const CustomExpression('height_cm BETWEEN 100 AND 250'))();
 }
 
-@DriftDatabase(tables: [Measurements, StepEntries, SleepEntries, Profiles])
+enum SessionType { strength, cardio, core }
+
+class Workouts extends Table with SyncedRecord {
+  TextColumn get sessionType => textEnum<SessionType>()
+      .withDefault(Constant(SessionType.strength.name))
+      .check(
+        const CustomExpression(
+          "session_type IN ('strength', 'cardio', 'core')",
+        ),
+      )();
+  TextColumn get name =>
+      text().check(const CustomExpression("trim(name) <> ''"))();
+
+  // The order on the screen. It can have gaps after something is deleted.
+  IntColumn get position => integer()();
+}
+
+// What to do in a workout. An exercise counts reps, time or distance, and every
+// target is optional.
+class WorkoutExercises extends Table with SyncedRecord {
+  TextColumn get workoutId => text().references(Workouts, #id)();
+  TextColumn get exerciseName =>
+      text().check(const CustomExpression("trim(exercise_name) <> ''"))();
+  IntColumn get position => integer()();
+  IntColumn get sets => integer().nullable().check(
+    const CustomExpression('sets BETWEEN 1 AND 20'),
+  )();
+  IntColumn get repsMin => integer().nullable().check(
+    const CustomExpression('reps_min BETWEEN 1 AND 100'),
+  )();
+  IntColumn get repsMax => integer().nullable().check(
+    const CustomExpression('reps_max BETWEEN 1 AND 100'),
+  )();
+  IntColumn get durationSec => integer().nullable().check(
+    const CustomExpression('duration_sec BETWEEN 1 AND 36000'),
+  )();
+  IntColumn get distanceM => integer().nullable().check(
+    const CustomExpression('distance_m BETWEEN 1 AND 100000'),
+  )();
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK ((reps_min IS NULL) = (reps_max IS NULL))',
+    'CHECK (reps_min <= reps_max)',
+  ];
+}
+
+// One training on one day of the week. To move it, the app deletes this row and
+// adds another, so past days still know what was planned for them.
+class PlannedWorkouts extends Table with SyncedRecord {
+  TextColumn get workoutId => text().references(Workouts, #id)();
+
+  // 1 is Monday and 7 is Sunday, like DateTime.weekday.
+  IntColumn get weekday =>
+      integer().check(const CustomExpression('weekday BETWEEN 1 AND 7'))();
+
+  // Minutes after midnight.
+  IntColumn get startMin =>
+      integer().check(const CustomExpression('start_min BETWEEN 0 AND 1439'))();
+}
+
+// One training that was done.
+class WorkoutSessions extends Table with SyncedRecord, DayRecord {
+  TextColumn get workoutId => text().references(Workouts, #id)();
+
+  // Empty when the training was not in the week.
+  TextColumn get plannedWorkoutId =>
+      text().nullable().references(PlannedWorkouts, #id)();
+}
+
+@DriftDatabase(
+  tables: [
+    Measurements,
+    StepEntries,
+    SleepEntries,
+    Profiles,
+    Workouts,
+    WorkoutExercises,
+    PlannedWorkouts,
+    WorkoutSessions,
+  ],
+)
 class LocalDatabase extends _$LocalDatabase {
   // Tests pass their own database; the app opens the encrypted file.
   LocalDatabase([QueryExecutor? executor])
     : super(executor ?? LazyDatabase(_openEncrypted));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 5;
 
   // Phones that already have the app keep their data: each new version only
   // adds what is missing. Never change a step that was already installed.
@@ -88,6 +169,20 @@ class LocalDatabase extends _$LocalDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
       if (from < 2) await m.createTable(profiles);
+      if (from < 3) {
+        await m.createTable(workouts);
+        await m.createTable(workoutExercises);
+      }
+      // Older versions got these columns just above, with the whole tables.
+      if (from == 3) {
+        await m.addColumn(workouts, workouts.sessionType);
+        await m.addColumn(workoutExercises, workoutExercises.durationSec);
+        await m.addColumn(workoutExercises, workoutExercises.distanceM);
+      }
+      if (from < 5) {
+        await m.createTable(plannedWorkouts);
+        await m.createTable(workoutSessions);
+      }
     },
   );
 }

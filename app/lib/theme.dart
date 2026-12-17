@@ -10,6 +10,9 @@ abstract final class AppColors {
   static const disabled = Color(0xFF7C8680);
   static const green = Color(0xFF86FF4A);
   static const orange = Color(0xFFFF9A2E);
+  static const blue = Color(0xFF5CC8FF);
+  static const pink = Color(0xFFFF4F79);
+  static const rose = Color(0xFFFF7AD9);
 }
 
 // The soft light around green and orange things.
@@ -23,6 +26,9 @@ TextStyle numberStyle(double size) => TextStyle(
   fontSize: size,
   height: 1,
 );
+
+Color _tabColor(Set<WidgetState> states) =>
+    states.contains(WidgetState.selected) ? AppColors.green : AppColors.muted;
 
 final appTheme = ThemeData(
   fontFamily: 'Barlow',
@@ -51,12 +57,40 @@ final appTheme = ThemeData(
       ),
     ),
   ),
+  outlinedButtonTheme: OutlinedButtonThemeData(
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size(64, 56),
+      side: const BorderSide(color: AppColors.green),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      textStyle: const TextStyle(
+        fontFamily: 'Barlow',
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  ),
   textButtonTheme: TextButtonThemeData(
     style: TextButton.styleFrom(
       textStyle: const TextStyle(
         fontFamily: 'Barlow',
         fontSize: 16,
         fontWeight: FontWeight.w600,
+      ),
+    ),
+  ),
+  navigationBarTheme: NavigationBarThemeData(
+    backgroundColor: AppColors.card,
+    surfaceTintColor: Colors.transparent,
+    indicatorColor: Colors.transparent,
+    iconTheme: WidgetStateProperty.resolveWith(
+      (states) => IconThemeData(color: _tabColor(states)),
+    ),
+    labelTextStyle: WidgetStateProperty.resolveWith(
+      (states) => TextStyle(
+        fontFamily: 'Barlow',
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: _tabColor(states),
       ),
     ),
   ),
